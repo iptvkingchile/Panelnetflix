@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel Netflix Perfiles</title>
+    <style>
+        :root { --red: #E50914; --dark: #141414; --card: #1F1F1F; --white: #ffffff; --green: #25D366; --yellow: #ffcc00; }
+        body { font-family: sans-serif; background: var(--dark); color: var(--white); margin: 0; padding: 10px; }
+        .container { max-width: 1000px; margin: auto; }
+        h1 { color: var(--red); text-align: center; font-size: 20px; text-transform: uppercase; margin-bottom: 5px;}
+        .creado { text-align: center; font-size: 10px; color: #888; margin-bottom: 15px; }
+        .card { background: var(--card); padding: 15px; border-radius: 10px; margin-bottom: 20px; border: 1px solid #333; }
+        label { font-size: 11px; color: #888; display: block; margin-bottom: 5px; text-transform: uppercase; }
+        input { width: 100%; padding: 12px; margin-bottom: 15px; background: #2b2b2b; border: 1px solid #444; color: #fff; border-radius: 5px; box-sizing: border-box; }
+        button { width: 100%; padding: 14px; border: none; border-radius: 5px; font-weight: bold; cursor: pointer; text-transform: uppercase; }
+        .btn-add { background: var(--red); color: #fff; }
+        .btn-edit { background: #f39c12; color: #fff; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12px; min-width: 700px; }
+        th, td { padding: 10px; border-bottom: 1px solid #333; text-align: left; }
+        th { color: #888; background: rgba(0,0,0,0.3); }
+        .badge { background: gold; color: #000; padding: 2px 4px; border-radius: 3px; font-weight: bold; font-size: 10px; }
+        .factu-badge { background: #444; color: #ddd; font-size: 9px; padding: 2px 5px; border-radius: 3px; margin-top: 4px; display: inline-block; }
+        .name-vencido { color: var(--red) !important; font-weight: bold; }
+        .name-alerta { color: var(--yellow) !important; font-weight: bold; }
+        .name-activo { color: var(--green) !important; font-weight: bold; }
+        .btn-ws { background: var(--green); color: white; text-decoration: none; padding: 6px 10px; border-radius: 4px; font-size: 10px; display: inline-block; font-weight: bold; }
+        .btn-renew { background: #007bff; color: white; border: none; padding: 6px 10px; border-radius: 4px; font-size: 10px; cursor: pointer; font-weight: bold; }
+        .btn-limpiar { background: transparent; color: #ff4444; border: 1px solid #ff4444; padding: 5px 8px; border-radius: 4px; font-size: 9px; cursor: pointer; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1 id="title-main">PANEL DE PERFILES DE NETFLIX</h1>
+    <div class="creado">Creado por Nelson Rodriguez</div>
+    <div class="card" id="form-master">
+        <strong style="color:var(--red); display:block; margin-bottom:10px;">REGISTRAR NUEVA CUENTA</strong>
+        <div style="display: flex; gap: 10px;">
+            <div style="flex: 2;"><label>Correo de la cuenta</label><input type="email" id="m-email" placeholder="ejemplo@netflix.com"></div>
+            <div style="flex: 1;"><label>D&iacute;a Factu</label><input type="text" id="m-factu" placeholder="Ej: 15"></div>
+        </div>
+        <label>Contrase&ntilde;a</label><input type="text" id="m-pass" placeholder="Contraseña">
+        <button class="btn-add" onclick="crearCuenta()">Crear 5 Perfiles</button>
+    </div>
+    <div class="card" id="form-edit" style="display:none; border-color: #f39c12;">
+        <strong style="color:#f39c12; display:block; margin-bottom:10px;">ASIGNAR CLIENTE</strong>
+        <input type="hidden" id="e-id">
+        <label>Nombre</label><input type="text" id="e-name">
+        <label>WhatsApp</label><input type="text" id="e-ws" placeholder="1132869599">
+        <label>PIN</label><input type="text" id="e-pin" maxlength="4">
+        <label>Vencimiento</label><input type="date" id="e-date">
+        <button class="btn-edit" onclick="guardarCliente()">Guardar Cambios</button>
+        <button onclick="cerrarEdicion()" style="background:none; color:#888; margin-top:10px; cursor:pointer;">Cancelar</button>
+    </div>
+    <div style="overflow-x: auto;">
+        <table>
+            <thead><tr><th>CUENTA / FACTU</th><th>P.</th><th>CLIENTE</th><th>VENCE</th><th>ACCIONES</th></tr></thead>
+            <tbody id="lista"></tbody>
+        </table>
+    </div>
+</div>
+<script>
+    const STORAGE_KEY = "NetflixPanel_V8_Nelson";
+    let db = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+    window.onload = () => dibujar();
+    
+    function crearCuenta() {
+        const email = document.getElementById('m-email').value.trim();
+        const pass = document.getElementById('m-pass').value.trim();
+        const factu = document.getElementById('m-factu').value.trim();
+        if(!email || !pass) return alert("Correo y clave obligatorios");
+        for(let p=1; p<=5; p++) {
+            db.push({ id: Date.now() + p, email, pass, factu, perfil: p, cliente: "", ws: "", pin: "0000", vence_raw: "" });
+        }
+        document.getElementById('m-email').value = ""; document.getElementById('m-pass').value = ""; document.getElementById('m-factu').value = "";
+        save();
+    }
+    
+    function prepararEdicion(id) {
+        const i = db.find(x => x.id == id);
+        document.getElementById('e-id').value = i.id;
+        document.getElementById('e-name').value = i.cliente;
+        document.getElementById('e-ws').value = i.ws;
+        document.getElementById('e-pin').value = i.pin;
+        if(!i.vence_raw) {
+            const sug = new Date(); sug.setDate(sug.getDate() + 30);
+            document.getElementById('e-date').value = sug.toISOString().split('T')[0];
+        } else {
+            document.getElementById('e-date').value = i.vence_raw.split('T')[0];
+        }
+        document.getElementById('form-master').style.display = "none";
+        document.getElementById('form-edit').style.display = "block";
+        window.scrollTo(0,0);
+    }
+    
+    function guardarCliente() {
+        const id = document.getElementById('e-id').value;
+        const idx = db.findIndex(x => x.id == id);
+        const inputFecha = document.getElementById('e-date').value;
+        if(!inputFecha) return alert("Selecciona fecha");
+        db[idx].cliente = document.getElementById('e-name').value.trim();
+        db[idx].ws = document.getElementById('e-ws').value.trim();
+        db[idx].pin = document.getElementById('e-pin').value || "0000";
+        db[idx].vence_raw = new Date(inputFecha + "T12:00:00").toISOString();
+        cerrarEdicion(); save();
+    }
+
+    function renovarCliente(id) {
+        const idx = db.findIndex(x => x.id == id);
+        const v = new Date(); v.setDate(v.getDate() + 30);
+        db[idx].vence_raw = v.toISOString();
+        const f_fmt = v.toLocaleDateString('es-AR');
+        const num = db[idx].ws.startsWith('54') ? db[idx].ws : '54' + db[idx].ws;
+        
+        // Mensaje usando Unicodes para evitar errores de símbolos
+        const textoRenovacion = `\u2705 *¡GRACIAS POR TU RENOVACI\u00D3N!* \u2705\n\nHola *${db[idx].cliente}*, tu servicio ha sido renovado con \u00E9xito. \uD83C\uDF89\n\n\uD83D\uDC64 *Perfil:* N\u00B0 ${db[idx].perfil}\n\uD83D\uDDD3 *Nueva Fecha de Vencimiento:* ${f_fmt}\n\nGracias por seguir confiando en nosotros. \u00A1Que disfrutes! \uD83C\uDF7F\uD83C\uDFAC`;
+        
+        save(); window.open(`https://wa.me/${num}?text=${encodeURIComponent(textoRenovacion)}`, '_blank');
+    }
+
+    function limpiarPerfil(id) {
+        if(confirm("\u00BFDeseas limpiar este perfil?")) {
+            const idx = db.findIndex(x => x.id == id);
+            db[idx].cliente = ""; db[idx].ws = ""; db[idx].pin = "0000"; db[idx].vence_raw = "";
+            save();
+        }
+    }
+    
+    function cerrarEdicion() { document.getElementById('form-edit').style.display = "none"; document.getElementById('form-master').style.display = "block"; }
+    function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); dibujar(); }
+    
+    function dibujar() {
+        const list = document.getElementById('lista'); list.innerHTML = ""; const hoy = new Date();
+        db.forEach(i => {
+            const tr = document.createElement('tr');
+            let colorClase = ""; let fechaTexto = "--/--/--";
+            if(i.vence_raw) {
+                const fVenc = new Date(i.vence_raw); fechaTexto = fVenc.toLocaleDateString('es-AR');
+                const dif = Math.ceil((fVenc - hoy) / (1000 * 60 * 60 * 24));
+                if(dif <= 0) colorClase = "name-vencido"; else if(dif <= 3) colorClase = "name-alerta"; else colorClase = "name-activo";
+            }
+            let num = i.ws; if(num && !num.startsWith('54')) num = '54' + num;
+            
+            // Mensaje Bienvenida con Unicodes
+            const textoBienvenida = `\uD83C\uDF7F *\u00A1BIENVENIDO A TU PANTALLA NETFLIX!* \uD83C\uDF7F\n\nHola *${i.cliente}*, aqu\u00ED tienes tus datos:\n\n\uD83D\uDCE7 *Correo:* ${i.email}\n\uD83D\uDC64 *Perfil:* N\u00B0 ${i.perfil}\n\uD83D\uDD10 *PIN:* ${i.pin}\n\uD83D\uDDD3 *Vence:* ${fechaTexto}\n\n\uD83D\uDEAB *REGLAS:* No editar perfil ni PIN.\n\uD83D\uDCAC *NOTA:* Si pide c\u00F3digo de 4 d\u00EDgitos, av\u00EDsame.\n\n\u00A1Que disfrutes! \uD83C\uDFAC`;
+            
+            tr.innerHTML = `
+                <td>${i.email} <span class="badge">4K</span><br><span class="factu-badge">Factura: ${i.factu || '??'}</span></td>
+                <td style="text-align:center"><strong>${i.perfil}</strong></td>
+                <td class="${colorClase}">${i.cliente || '<span style="color:#555;font-style:italic">Disponible</span>'}</td>
+                <td><strong>${fechaTexto}</strong></td>
+                <td><div style="display:flex; gap:5px; align-items:center;">
+                    ${i.cliente ? `<a href="https://wa.me/${num}?text=${encodeURIComponent(textoBienvenida)}" target="_blank" class="btn-ws">WS</a>` : ''}
+                    ${i.cliente ? `<button onclick="renovarCliente(${i.id})" class="btn-renew">RENOVAR</button>` : ''}
+                    <button onclick="prepararEdicion(${i.id})" style="background:#444; color:#fff; padding:5px 8px; border-radius:4px; border:none; cursor:pointer;">✏️</button>
+                    <button onclick="limpiarPerfil(${i.id})" class="btn-limpiar">LIMPIAR</button>
+                </div></td>`;
+            list.appendChild(tr);
+        });
+    }
+</script>
+</body>
+</html>
